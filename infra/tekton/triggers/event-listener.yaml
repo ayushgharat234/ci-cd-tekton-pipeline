@@ -15,24 +15,25 @@ spec:
               value:
                 - key: extensions.service-name
                   expression: |
-                    let modified = body.commits[0].modified;
-                    let added = body.commits[0].added;
-                    let removed = body.commits[0].removed;
+                    let commits = body.commits.exists(c, true) ? body.commits : [];
+                    let modified = commits.size() > 0 ? commits[0].modified : [];
+                    let added = commits.size() > 0 ? commits[0].added : [];
+                    let removed = commits.size() > 0 ? commits[0].removed : [];
                     let allChanges = modified + added + removed;
-                    if (allChanges.exists(x, x.startsWith('api-gateway/')) || 
-                        allChanges.exists(x, x == 'api-gateway/Dockerfile') || 
+                    if (allChanges.exists(x, x.startsWith('api-gateway/')) ||
+                        allChanges.exists(x, x == 'api-gateway/Dockerfile') ||
                         allChanges.exists(x, x.startsWith('charts/api-gateway/'))) {
                       'api-gateway'
-                    } else if (allChanges.exists(x, x.startsWith('task-service/')) || 
-                               allChanges.exists(x, x == 'task-service/Dockerfile') || 
+                    } else if (allChanges.exists(x, x.startsWith('task-service/')) ||
+                               allChanges.exists(x, x == 'task-service/Dockerfile') ||
                                allChanges.exists(x, x.startsWith('charts/task-service/'))) {
                       'task-service'
-                    } else if (allChanges.exists(x, x.startsWith('worker-service/')) || 
-                               allChanges.exists(x, x == 'worker-service/Dockerfile') || 
+                    } else if (allChanges.exists(x, x.startsWith('worker-service/')) ||
+                               allChanges.exists(x, x == 'worker-service/Dockerfile') ||
                                allChanges.exists(x, x.startsWith('charts/worker-service/'))) {
                       'worker-service'
-                    } else if (allChanges.exists(x, x.startsWith('notification-service/')) || 
-                               allChanges.exists(x, x == 'notification-service/Dockerfile') || 
+                    } else if (allChanges.exists(x, x.startsWith('notification-service/')) ||
+                               allChanges.exists(x, x == 'notification-service/Dockerfile') ||
                                allChanges.exists(x, x.startsWith('charts/notification-service/'))) {
                       'notification-service'
                     } else {

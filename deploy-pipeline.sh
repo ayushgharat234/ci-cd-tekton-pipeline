@@ -73,22 +73,38 @@ if [ "$GCLOUD_AVAILABLE" = true ]; then
     if [ -n "$PROJECT_ID" ]; then
         print_info "Using GCP project: $PROJECT_ID"
         
-        # Configure Docker to use gcloud as a credential helper
-        gcloud auth configure-docker gcr.io --quiet
+        GCR_SA_NAME="tekton-pipeline-gcr-puller"
+        GCR_SA_EMAIL="${GCR_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+
+        print_status "Ensuring a dedicated Service Account for GCR access exists..."
+        if ! gcloud iam service-accounts describe "${GCR_SA_EMAIL}" --project "${PROJECT_ID}" &> /dev/null; then
+            print_info "Creating Service Account: ${GCR_SA_NAME}"
+            gcloud iam service-accounts create "${GCR_SA_NAME}" --display-name="Tekton Pipeline GCR Puller" --project "${PROJECT_ID}"
+        fi
+
+        print_status "Ensuring Service Account has 'Storage Object Viewer' role for GCR..."
+        gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+            --member="serviceAccount:${GCR_SA_EMAIL}" \
+            --role="roles/storage.objectViewer" --condition=None > /dev/null
         
-        # Create image pull secret using gcloud
+        print_status "Creating a temporary key for the Service Account..."
+        gcloud iam service-accounts keys create ./gcr-sa-key.json --iam-account="${GCR_SA_EMAIL}" --project "${PROJECT_ID}"
+        
+        # Create a robust, long-lived image pull secret using the SA key
+        print_status "Creating/updating 'gcr-secret' using the Service Account key..."
         kubectl create secret docker-registry gcr-secret \
             --docker-server=gcr.io \
             --docker-username=_json_key \
-            --docker-password="$(gcloud auth print-access-token)" \
-            --docker-email="$(gcloud config get-value account)" \
-            -n cicd --dry-run=client -o yaml | kubectl apply -f -
+            --docker-password="$(cat ./gcr-sa-key.json)" \
+            --docker-email="sa@example.com" \
+            -n cicd --dry-run=client -o yaml | kubectl apply -f - --overwrite
         
         # Patch the pipeline service account to use the secret
         kubectl patch serviceaccount pipeline -n cicd \
             -p '{"imagePullSecrets": [{"name": "gcr-secret"}]}' --dry-run=client -o yaml | kubectl apply -f -
         
-        print_status "GCR authentication configured using gcloud"
+        print_status "Robust GCR authentication configured using a dedicated Service Account."
+        rm ./gcr-sa-key.json
     else
         print_warning "No GCP project configured. Please run: gcloud config set project [PROJECT_ID]"
         print_warning "GCR authentication will need to be configured manually"

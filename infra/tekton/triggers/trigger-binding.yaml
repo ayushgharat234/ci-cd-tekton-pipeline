@@ -8,11 +8,13 @@ spec:
     - name: repo-url
       value: $(body.repository.clone_url)
     - name: revision
-      value: $(body.ref)
+      value: $(body.ref)  # Keep full ref, e.g., refs/heads/main
+    - name: commit-sha
+      value: $(body.after)  # More reliable than head_commit.id
     - name: service-name
       value: $(extensions.service-name)
     - name: image
-      value: gcr.io/$(body.repository.owner.login)/$(extensions.service-name):$(body.head_commit.id)
+      value: gcr.io/ci-cd-tekton-pipeline/$(extensions.service-name):$(body.after)
     - name: chart-path
       value: charts/$(extensions.service-name)
     - name: namespace
