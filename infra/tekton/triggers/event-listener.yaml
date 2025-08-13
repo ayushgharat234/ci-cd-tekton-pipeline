@@ -1,0 +1,44 @@
+apiVersion: triggers.tekton.dev/v1alpha1
+kind: EventListener
+metadata:
+  name: microservice-ci-listener
+  namespace: cicd
+spec:
+  serviceAccountName: pipeline
+  triggers:
+    - name: microservice-trigger
+      interceptors:
+        - ref:
+            name: cel
+          params:
+            - name: overlays
+              value:
+                - key: extensions.service-name
+                  expression: |
+                    let modified = body.commits[0].modified;
+                    let added = body.commits[0].added;
+                    let removed = body.commits[0].removed;
+                    let allChanges = modified + added + removed;
+                    if (allChanges.exists(x, x.startsWith('api-gateway/')) || 
+                        allChanges.exists(x, x == 'api-gateway/Dockerfile') || 
+                        allChanges.exists(x, x.startsWith('charts/api-gateway/'))) {
+                      'api-gateway'
+                    } else if (allChanges.exists(x, x.startsWith('task-service/')) || 
+                               allChanges.exists(x, x == 'task-service/Dockerfile') || 
+                               allChanges.exists(x, x.startsWith('charts/task-service/'))) {
+                      'task-service'
+                    } else if (allChanges.exists(x, x.startsWith('worker-service/')) || 
+                               allChanges.exists(x, x == 'worker-service/Dockerfile') || 
+                               allChanges.exists(x, x.startsWith('charts/worker-service/'))) {
+                      'worker-service'
+                    } else if (allChanges.exists(x, x.startsWith('notification-service/')) || 
+                               allChanges.exists(x, x == 'notification-service/Dockerfile') || 
+                               allChanges.exists(x, x.startsWith('charts/notification-service/'))) {
+                      'notification-service'
+                    } else {
+                      'api-gateway'
+                    }
+      bindings:
+        - ref: microservice-ci-binding
+      template:
+        ref: microservice-ci-template

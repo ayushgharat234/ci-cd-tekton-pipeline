@@ -1,0 +1,16 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task 
+metadata:
+  name: image-scan
+  namespace: cicd
+spec:
+  params:
+    - name: image
+      type: string
+      description: "Docker image to scan for vulnerabilities"
+  steps: 
+    - name: scan
+      image: aquasec/trivy:latest 
+      script: |
+        #!/bin/sh 
+        trivy image $(params.image)

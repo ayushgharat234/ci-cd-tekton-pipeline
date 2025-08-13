@@ -1,0 +1,21 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: microservice-ci-binding
+  namespace: cicd
+spec:
+  params:
+    - name: repo-url
+      value: $(body.repository.clone_url)
+    - name: revision
+      value: $(body.ref)
+    - name: service-name
+      value: $(extensions.service-name)
+    - name: image
+      value: gcr.io/$(body.repository.owner.login)/$(extensions.service-name):$(body.head_commit.id)
+    - name: chart-path
+      value: charts/$(extensions.service-name)
+    - name: namespace
+      value: "default"
+    - name: values-file
+      value: charts/$(extensions.service-name)/values.yaml

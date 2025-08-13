@@ -1,0 +1,102 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline 
+metadata: 
+  name: microservice-ci-pipeline
+  namespace: cicd
+spec:
+  params:
+    - name: service-name
+      type: string
+      description: "Name of the microservice (api-gateway, task-service, worker-service, notification-service)"
+    - name: repo-url
+      type: string
+      description: "Git repository URL to clone"
+    - name: revision
+      type: string
+      default: "main"
+      description: "Git branch or tag to clone"
+    - name: image
+      type: string
+      description: "Docker image name with tag for the specific service"
+    - name: dockerfile
+      type: string
+      default: "Dockerfile"
+      description: "Path to Dockerfile within the service directory"
+    - name: context
+      type: string
+      default: "."
+      description: "Build context path within the service directory"
+    - name: chart-path
+      type: string
+      description: "Path to Helm chart for the specific service"
+    - name: namespace
+      type: string
+      default: "default"
+      description: "Kubernetes namespace for deployment"
+    - name: values-file
+      type: string
+      description: "Path to Helm values.yaml for the specific service"
+
+  workspaces:
+    - name: shared-workspace
+  
+  tasks:
+    - name: clone-source
+      taskRef:
+        name: git-clone
+      params:
+        - name: repo-url
+          value: $(params.repo-url)
+        - name: revision
+          value: "$(params.revision)"
+      workspaces:
+        - name: output 
+          workspace: shared-workspace
+
+    - name: build-image
+      runAfter: [clone-source]
+      taskRef:
+        name: docker-build 
+      params:
+        - name: image
+          value: $(params.image)
+        - name: context
+          value: "$(params.service-name)/$(params.context)"
+        - name: dockerfile
+          value: "$(params.service-name)/$(params.dockerfile)"
+      workspaces:
+        - name: source 
+          workspace: shared-workspace
+    
+    - name: push-image
+      runAfter: [build-image]
+      taskRef:
+        name: docker-push
+      params:
+        - name: image
+          value: $(params.image)
+    
+    - name: scan-image
+      runAfter: [push-image]
+      taskRef:
+        name: image-scan
+      params:
+        - name: image
+          value: $(params.image)
+    
+    - name: deploy-with-helm 
+      runAfter: [scan-image]
+      taskRef:
+        name: helm-deploy
+      params:
+        - name: release-name
+          value: $(params.service-name)
+        - name: chart-path
+          value: $(params.chart-path)
+        - name: namespace
+          value: $(params.namespace)
+        - name: values-file
+          value: $(params.values-file)
+      workspaces:
+        - name: source
+          workspace: shared-workspace

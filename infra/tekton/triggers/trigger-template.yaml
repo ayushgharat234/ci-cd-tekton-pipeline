@@ -1,0 +1,40 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: microservice-ci-template
+  namespace: cicd
+spec:
+  params:
+    - name: service-name
+    - name: repo-url
+    - name: revision
+    - name: image
+    - name: chart-path
+    - name: namespace
+    - name: values-file
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1beta1
+      kind: PipelineRun
+      metadata:
+        generateName: microservice-ci-run-
+      spec:
+        pipelineRef:
+          name: microservice-ci-pipeline
+        params:
+          - name: service-name
+            value: $(params.service-name)
+          - name: repo-url
+            value: $(params.repo-url)
+          - name: revision
+            value: $(params.revision)
+          - name: image
+            value: $(params.image)
+          - name: chart-path
+            value: $(params.chart-path)
+          - name: namespace
+            value: $(params.namespace)
+          - name: values-file
+            value: $(params.values-file)
+        workspaces:
+          - name: shared-workspace
+            emptyDir: {}

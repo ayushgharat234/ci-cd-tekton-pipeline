@@ -1,0 +1,16 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task 
+metadata:
+  name: docker-push
+  namespace: cicd
+spec: 
+  params:
+    - name: image
+      type: string
+      description: "Full image name with tag to push"
+  steps: 
+    - name: push 
+      image: docker:20.10.7
+      script: |
+        #!/bin/sh
+        docker push $(params.image)

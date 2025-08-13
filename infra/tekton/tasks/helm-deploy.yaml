@@ -1,0 +1,30 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task 
+metadata:
+  name: helm-deploy 
+  namespace: cicd 
+spec: 
+  params:
+    - name: release-name
+      type: string 
+      description: "Helm release name"
+    - name: chart-path
+      type: string 
+      description: "Path to Helm chart"
+    - name: namespace
+      type: string 
+      description: "Kubernetes namespace for deployment"
+    - name: values-file
+      type: string 
+      description: "Path to Helm values file"
+  workspaces:
+    - name: source
+      description: "Source code workspace containing the Helm chart"
+  steps:
+    - name: deploy 
+      image: alpine/helm:3.8.0 
+      script: |
+        #!/bin/sh 
+        cd $(workspaces.source.path)
+        helm upgrade --install $(params.release-name) $(params.chart-path) \
+        --namespace $(params.namespace) -f $(params.values-file) 
